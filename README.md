@@ -26,7 +26,6 @@ https://github.com/user-attachments/assets/cf5209a9-77a7-46b1-800d-17826ce82a6c
 
 Results are stored only when a signed-in user saves them.
 
-![Assessment result](assets/screenshots/result.png)
 
 ---
 
