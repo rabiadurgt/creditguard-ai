@@ -23,7 +23,7 @@ def render_top_tabs():
         )
 
         if st.button(
-            "📋 Input & Analysis",
+            "📋 Your Details",
             key="tab_input",
             type="primary" if input_active else "secondary",
             use_container_width=True,
@@ -38,7 +38,7 @@ def render_top_tabs():
         )
 
         if st.button(
-            "📊 Risk Results",
+            "📊 Result",
             key="tab_result",
             type="primary" if result_active else "secondary",
             use_container_width=True,

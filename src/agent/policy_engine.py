@@ -1,224 +1,67 @@
 from typing import Dict, List
 
+from src.config.limits import MIN_MONTHLY_INCOME_TL
+
 
 class PolicyEngine:
-
     """
-    Evaluates applicant information against retrieved
-    policy documents.
-
-    Returns
-
-    score:
-        overall policy risk score
-
-    matches:
-        policy evaluation details
+    Başvuruyu getirilen politika belgelerine göre değerlendirir.
+    Eşikler data/policies altındaki metinlerle aynıdır.
     """
 
-    def evaluate(
+    def evaluate(self, request: Dict, policies: List[dict]) -> Dict:
 
-        self,
+        annual_income = request["monthly_income"] * 12
+        working = request["employment_status"] in ("employed", "civil_servant")
 
-        request: Dict,
+        # kaynak: (ad, uygun mu, risk puanı, uygunsa mesaj, değilse durum, mesaj)
+        checks = {
+            "policy_income": (
+                "Income Policy",
+                request["monthly_income"] >= MIN_MONTHLY_INCOME_TL, 0.20,
+                "Income meets the policy limit.",
+                "WARNING", "Income is below the policy limit."),
+            "policy_employment": (
+                "Employment Policy",
+                request["employment_status"] == "retired"
+                or (working and request["employment_years"] >= 1), 0.20,
+                "Employment is sufficient.",
+                "FAIL", "Less than one year in the job, or not working."),
+            "policy_credit": (
+                "Credit Policy",
+                request["credit_amount"] / annual_income <= 2, 0.30,
+                "The loan amount fits the income.",
+                "FAIL", "The loan amount is more than twice the yearly income."),
+            "policy_family": (
+                "Family Policy", request["household_size"] <= 5, 0.10,
+                "Household size is acceptable.",
+                "WARNING", "A large household may increase monthly expenses."),
+            "policy_collateral": (
+                "Collateral Policy", request["owns_home"], 0.05,
+                "Owning a home strengthens the application.",
+                "INFO", "No home that could serve as collateral was reported."),
+        }
 
-        policies: List[dict]
-
-    ):
-
-        matches = []
-
-        score = 0.0
-
-        income = request.get(
-            "AMT_INCOME_TOTAL",
-            0
-        )
-
-        credit = request.get(
-            "AMT_CREDIT",
-            0
-        )
-
-        employment_years = abs(
-            request.get(
-                "DAYS_EMPLOYED",
-                0
-            )
-        ) / 365
-
-        family = request.get(
-            "CNT_FAM_MEMBERS",
-            1
-        )
-
-        owns_realty = (
-            request.get("FLAG_OWN_REALTY") == "Y"
-        )
+        matches, score, seen = [], 0.0, set()
 
         for policy in policies:
 
-            source = policy.get(
-                "source",
-                policy.get("policy", "")
-            )
+            source = policy.get("source", policy.get("policy", ""))
 
-            # -----------------------
-            # Income Policy
-            # -----------------------
+            # Aynı belgenin birden fazla parçası gelirse bir kez say
+            if source not in checks or source in seen:
+                continue
+            seen.add(source)
 
-            if source == "policy_income":
+            name, passed, points, ok_message, bad_status, bad_message = checks[source]
 
-                if income >= 150000:
+            if not passed:
+                score += points
 
-                    matches.append({
+            matches.append({
+                "policy": name,
+                "status": "PASS" if passed else bad_status,
+                "message": ok_message if passed else bad_message,
+            })
 
-                        "policy": "Income Policy",
-                        "status": "PASS",
-                        "message":
-                        "Income satisfies policy."
-
-                    })
-
-                else:
-
-                    score += 0.20
-
-                    matches.append({
-
-                        "policy": "Income Policy",
-                        "status": "WARNING",
-                        "message":
-                        "Income below preferred threshold."
-
-                    })
-
-            # -----------------------
-            # Employment Policy
-            # -----------------------
-
-            elif source == "policy_employment":
-
-                if employment_years >= 2:
-
-                    matches.append({
-
-                        "policy": "Employment Policy",
-                        "status": "PASS",
-                        "message":
-                        "Employment history acceptable."
-
-                    })
-
-                else:
-
-                    score += 0.20
-
-                    matches.append({
-
-                        "policy": "Employment Policy",
-                        "status": "FAIL",
-                        "message":
-                        "Employment history too short."
-
-                    })
-
-            # -----------------------
-            # Credit Policy
-            # -----------------------
-
-            elif source == "policy_credit":
-
-                ratio = credit / max(income, 1)
-
-                if ratio <= 3:
-
-                    matches.append({
-
-                        "policy": "Credit Policy",
-                        "status": "PASS",
-                        "message":
-                        "Debt burden acceptable."
-
-                    })
-
-                else:
-
-                    score += 0.30
-
-                    matches.append({
-
-                        "policy": "Credit Policy",
-                        "status": "FAIL",
-                        "message":
-                        "Credit exposure exceeds policy."
-
-                    })
-
-            # -----------------------
-            # Family Policy
-            # -----------------------
-
-            elif source == "policy_family":
-
-                if family <= 5:
-
-                    matches.append({
-
-                        "policy": "Family Policy",
-                        "status": "PASS",
-                        "message":
-                        "Family size acceptable."
-
-                    })
-
-                else:
-
-                    score += 0.10
-
-                    matches.append({
-
-                        "policy": "Family Policy",
-                        "status": "WARNING",
-                        "message":
-                        "Large household increases financial burden."
-
-                    })
-
-            # -----------------------
-            # Collateral Policy
-            # -----------------------
-
-            elif source == "policy_collateral":
-
-                if owns_realty:
-
-                    matches.append({
-
-                        "policy": "Collateral Policy",
-                        "status": "PASS",
-                        "message":
-                        "Property ownership strengthens application."
-
-                    })
-
-                else:
-
-                    score += 0.05
-
-                    matches.append({
-
-                        "policy": "Collateral Policy",
-                        "status": "INFO",
-                        "message":
-                        "No collateral provided."
-
-                    })
-
-        return {
-
-            "score": min(score, 1.0),
-
-            "matches": matches
-
-        }
+        return {"score": min(score, 1.0), "matches": matches}

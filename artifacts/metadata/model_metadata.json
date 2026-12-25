@@ -1,15 +1,25 @@
 {
-    "model_name": "LightGBM",
-
+    "model_name": "LightGBM (müşteri modeli)",
     "dataset": "Home Credit Default Risk",
-
-    "roc_auc": 0.7804,
-
+    "roc_auc": 0.6701,
+    "roc_auc_std": 0.001,
+    "default_rate": 0.0807,
+    "groups": {
+        "APPROVE": {
+            "share": 0.7338,
+            "default_rate": 0.0575
+        },
+        "REVIEW": {
+            "share": 0.2535,
+            "default_rate": 0.1392
+        },
+        "REJECT": {
+            "share": 0.0127,
+            "default_rate": 0.253
+        }
+    },
     "validation": "5-Fold Cross Validation",
-
     "training_samples": 307511,
-
-    "features": 150,
-
-    "training_date": "2026-06-18"
+    "features": 14,
+    "training_date": "2026-12-25"
 }

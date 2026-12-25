@@ -4,6 +4,7 @@ from src.agent.business_rules import BusinessRuleEngine
 from src.agent.policy_engine import PolicyEngine
 from src.agent.reason_generator import ReasonGenerator
 from src.agent.risk_fusion import RiskFusionEngine
+from src.config.limits import REJECT_FROM, REVIEW_FROM
 
 
 class DecisionEngine:
@@ -63,8 +64,14 @@ class DecisionEngine:
         # 4. Decision
         # -----------------------------------------
 
-        decision = self._decision_matrix(risk_score)
-        risk_level = self._risk_level(risk_score)
+        # Kurallar ve politikalar kararı yalnızca sıkılaştırabilir;
+        # modelin gördüğü riski düşüremez.
+        decision_score = max(risk_score, final_score)
+        if business["rejects"]:
+            decision_score = max(decision_score, REJECT_FROM)
+
+        decision = self._decision_matrix(decision_score)
+        risk_level = self._risk_level(decision_score)
 
         # -----------------------------------------
         # 5. Confidence
@@ -106,6 +113,7 @@ class DecisionEngine:
             },
 
             "final_score": final_score,
+            "decision_score": decision_score,
             "confidence": confidence,
 
             "decision": decision,
@@ -134,10 +142,10 @@ class DecisionEngine:
 
     def _decision_matrix(self, score: float) -> str:
 
-        if score >= 0.25:
+        if score >= REJECT_FROM:
             return "REJECT"
 
-        if score >= 0.10:
+        if score >= REVIEW_FROM:
             return "REVIEW"
 
         return "APPROVE"
@@ -148,10 +156,10 @@ class DecisionEngine:
 
     def _risk_level(self, score: float) -> str:
 
-        if score >= 0.25:
+        if score >= REJECT_FROM:
             return "HIGH"
 
-        if score >= 0.10:
+        if score >= REVIEW_FROM:
             return "MEDIUM"
 
         return "LOW"

@@ -1,26 +1,33 @@
-from urllib import response
+import torch
 
-from fastapi import FastAPI
-from pydantic import BaseModel, Field
+from fastapi import Depends, FastAPI
+from fastapi.encoders import jsonable_encoder
 from contextlib import asynccontextmanager
-import joblib
-import pandas as pd
+import lightgbm as lgb
 import time
 
-from src.pipeline.feature_pipeline import FeaturePipeline
+from src.api.auth import current_user, router as auth_router
+from src.config.database import engine
+from src.config.tables import create_tables
+from src.customer.features import FEATURES, from_application
+from src.customer.schema import CustomerApplication
+from src.customer.simulator import simulate
+from src.customer.suggestions import suggest
+from src.customer.term import term
 from src.explainability.shap_explainer import SHAPExplainer
 from src.rag.rag_service import RAGService
 from src.agent.agent import CreditAgent
-from src.utils.logger import log_prediction
+from src.utils.database_service import (
+    list_user_applications,
+    save_application_and_assessment,
+)
 
 # -------------------------
 # GLOBAL STATE
 # -------------------------
 rag = None
 explainer = None
-pipeline = None
 model = None
-MODEL_FEATURES = None
 agent = None
 
 
@@ -30,27 +37,20 @@ agent = None
 @asynccontextmanager
 async def lifespan(app: FastAPI):
 
-    global rag, explainer, pipeline, model, MODEL_FEATURES, agent
+    global rag, explainer, model, agent
 
-    MODEL_PATH = "artifacts/models/lgbm_optuna_cv.pkl"
-    FEATURE_PATH = "artifacts/features/final_features.pkl"
-
-    # -------------------------
-    # LOAD MODEL
-    # -------------------------
-    model = joblib.load(MODEL_PATH)
-    MODEL_FEATURES = joblib.load(FEATURE_PATH)
-
-    if MODEL_FEATURES is None:
-        raise RuntimeError("MODEL_FEATURES not loaded")
-
-    print("MODEL FEATURES:")
-    print(MODEL_FEATURES)
+    # Eksik tabloları oluşturur, kayıtlara dokunmaz
+    create_tables(engine)
 
     # -------------------------
-    # PIPELINE
+    # LOAD MODEL (python -m src.customer.train ile üretilir)
     # -------------------------
-    pipeline = FeaturePipeline()
+    model = lgb.Booster(model_file="artifacts/models/customer_model.txt")
+
+    if model.feature_name() != list(FEATURES):
+        raise RuntimeError(
+            "The model does not match the feature list. Retrain the model."
+        )
 
     # -------------------------
     # RAG
@@ -60,8 +60,7 @@ async def lifespan(app: FastAPI):
     # -------------------------
     # SHAP
     # -------------------------
-    background_df = pd.DataFrame([dict.fromkeys(MODEL_FEATURES, 0)])
-    explainer = SHAPExplainer(model, background_df)
+    explainer = SHAPExplainer(model)
 
     # -------------------------
     # AGENT
@@ -87,104 +86,9 @@ app = FastAPI(
     lifespan=lifespan
 )
 
+# Authentication endpoints
+app.include_router(auth_router)
 
-# -------------------------
-# REQUEST SCHEMA
-# -------------------------
-class CreditRequest(BaseModel):
-
-    # ==========================
-    # Financial
-    # ==========================
-
-    AMT_CREDIT: float = Field(example=100000)
-
-    AMT_ANNUITY: float = Field(example=5000)
-
-    AMT_INCOME_TOTAL: float = Field(example=120000)
-
-    AMT_GOODS_PRICE: float = Field(
-        default=0,
-        example=80000
-    )
-
-
-    # ==========================
-    # External Scores
-    # ==========================
-
-    EXT_SOURCE_1: float = Field(
-        default=0.5,
-        example=0.75
-    )
-
-    EXT_SOURCE_2: float = Field(
-        default=0.5,
-        example=0.80
-    )
-
-    EXT_SOURCE_3: float = Field(
-        default=0.5,
-        example=0.75
-    )
-
-
-    # ==========================
-    # Personal
-    # ==========================
-
-    DAYS_BIRTH: float = Field(
-        example=-15000
-    )
-
-    DAYS_EMPLOYED: float = Field(
-        example=-5000
-    )
-
-
-    CNT_FAM_MEMBERS: float = Field(
-        example=3
-    )
-
-    CNT_CHILDREN: float = Field(
-        example=1
-    )
-
-
-    CODE_GENDER: str = Field(
-        default="M",
-        example="F"
-    )
-
-
-    # ==========================
-    # Assets
-    # ==========================
-
-    FLAG_OWN_CAR: str = Field(
-        example="Y"
-    )
-
-    FLAG_OWN_REALTY: str = Field(
-        example="Y"
-    )
-
-
-    # ==========================
-    # Engineered Features
-    # ==========================
-
-    annuity_credit_ratio: float = Field(
-        default=0
-    )
-
-    active_contracts: float = Field(
-        default=0
-    )
-
-    late_payment_ratio: float = Field(
-        default=0
-    )
 
 # -------------------------
 # HEALTH CHECK
@@ -200,46 +104,24 @@ def health():
 # -------------------------
 # PREDICT ENDPOINT
 # -------------------------
-@app.post("/predict")
-def predict(request: CreditRequest):
+def score(application: dict, policies: list[dict]) -> dict:
+    """Modeli, kuralları ve politikaları nedenler olmadan yeniden çalıştırır."""
+    risk = float(model.predict(from_application(application))[0])
+    return agent.decision_engine.decide(application, risk, [], policies)
+
+
+def evaluate(request: CustomerApplication) -> dict:
 
     start_time = time.perf_counter()
-
     raw_request = request.model_dump()
 
-    # 1. dataframe
-    df = pd.DataFrame([raw_request])
+    # 1. Form bilgilerini model özelliklerine çevir
+    X = from_application(raw_request)
 
-    # 2. feature engineering
-    df = pipeline.transform_application(df)
+    # 2. Tahmin
+    probability = float(model.predict(X)[0])
 
-    print("\n====== AFTER PIPELINE ======")
-    print(df.columns.tolist())
-
-
-    print("\n====== IMPORTANT FEATURES ======")
-
-    for col in [
-        "EXT_SOURCE_1",
-        "EXT_SOURCE_2",
-        "EXT_SOURCE_3",
-        "AMT_GOODS_PRICE",
-        "CODE_GENDER",
-        "annuity_credit_ratio"
-    ]:
-        if col in df.columns:
-            print(col, "=", df[col].iloc[0])
-        else:
-            print(col, "MISSING")
-    
-
-    # 4. align features
-    X = df.reindex(columns=MODEL_FEATURES, fill_value=0)
-
-    # 5. prediction
-    probability = float(model.predict_proba(X)[:, 1][0])
-
-    # 6. agent reasoning
+    # 3. Kurallar, politikalar ve karar
     agent_result = agent.run(
         raw_request,
         X,
@@ -250,10 +132,16 @@ def predict(request: CreditRequest):
         time.perf_counter() - start_time
     ) * 1000
 
+    # 4. Neyin sonucu iyileştireceğini yeniden hesaplayarak bul
+    def rescore(changed: dict) -> tuple[str, float]:
+        result = score(changed, agent_result["policies"])
+        return result["decision"], result["decision_score"]
+
+    suggestions = suggest(raw_request, rescore)
+
     # ===============================
     # DEBUG
     # ===============================
-
     print("\n========== DECISION DEBUG ==========")
     print(f"Model Score     : {probability:.4f}")
     print(f"Business Score  : {agent_result['audit']['business_score']:.4f}")
@@ -268,55 +156,83 @@ def predict(request: CreditRequest):
         "decision": agent_result["decision"],
         "confidence": agent_result["confidence"],
         "response_time_ms": round(response_time_ms, 2),
-        
+
         "triggered_rules": agent_result["triggered_rules"],
         "matched_policies": agent_result["matched_policies"],
         "audit": agent_result["audit"],
 
         "explanations": agent_result["explanations"],
         "policies": agent_result["policies"],
+        "suggestions": suggestions,
+        "term": term(request.credit_amount, request.monthly_payment),
 
         "meta": {
-            "model": "LightGBM + Optuna",
+            "model": "LightGBM (customer model)",
             "rag": "FAISS + MiniLM",
             "agent": "Hybrid Credit Decision Agent",
-            "version": "2.0.0"
+            "version": "3.0.0"
         }
     }
 
-    # ----------------------------------------
-    # Save prediction log
-    # ----------------------------------------
+    return jsonable_encoder(response)
 
-    log_prediction(
-        raw_request,
-        response
+
+@app.post("/predict")
+def predict(request: CustomerApplication):
+    """Giriş gerektirmez, hiçbir şey kaydetmez."""
+    return evaluate(request)
+
+
+@app.post("/simulate")
+def simulate_credit(request: CustomerApplication):
+    """Tutara göre risk eğrisi ve olumlu sonuç veren en yüksek tutar. Kaydetmez."""
+    application = request.model_dump()
+    probability = float(model.predict(from_application(application))[0])
+    policies = agent.run(
+        application, from_application(application), probability)["policies"]
+
+    def rescore(changed: dict) -> tuple[str, float]:
+        result = score(changed, policies)
+        return result["decision"], result["decision_score"]
+
+    return simulate(application, rescore)
+
+
+@app.get("/applications")
+def my_applications(user: dict = Depends(current_user)):
+    return list_user_applications(user["user_id"])
+
+
+@app.post("/applications", status_code=201)
+def create_application(
+    request: CustomerApplication,
+    user: dict = Depends(current_user),
+):
+    """Başvuruyu değerlendirir ve gerekçesiyle birlikte kaydeder."""
+    result = evaluate(request)
+
+    result["application_id"] = save_application_and_assessment(
+        {"user_id": user["user_id"], "data": request.model_dump()},
+        result,
     )
 
-    return response
+    return result
+
 
 # -------------------------
 # POLICY + RAG ENDPOINT
 # -------------------------
 @app.post("/policy-explain")
-def explain_policy(request: CreditRequest):
+def explain_policy(request: CustomerApplication):
 
-    df = pd.DataFrame([request.model_dump()])
+    data = request.model_dump()
+    prob = model.predict(from_application(data))[0]
 
-    # pipeline
-    df = pipeline.transform_application(df)
-    df = pipeline.preprocess(df)
-
-    X = df.reindex(columns=MODEL_FEATURES, fill_value=0)
-
-    prob = model.predict_proba(X)[:, 1][0]
-
-    # strong semantic query (RAG optimized)
     query = (
         f"Credit risk assessment: "
-        f"income {df['AMT_INCOME_TOTAL'].values[0]}, "
-        f"credit {df['AMT_CREDIT'].values[0]}, "
-        f"employment {df['DAYS_EMPLOYED'].values[0]}"
+        f"income {data['monthly_income'] * 12}, "
+        f"credit {data['credit_amount']}, "
+        f"employment {data['employment_years']}"
     )
 
     explanations = rag.explain(query)
@@ -329,9 +245,9 @@ def explain_policy(request: CreditRequest):
         }
     }
 
-@app.get("/health")
-def health():
 
+@app.get("/health")
+def health_status():
     return {
         "status": "healthy"
     }

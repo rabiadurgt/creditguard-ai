@@ -1,279 +1,181 @@
 import streamlit as st
-import plotly.graph_objects as go
+
+EDUCATION = {
+    "lower_secondary": "Middle school or below",
+    "secondary": "High school",
+    "incomplete_higher": "University (ongoing or not completed)",
+    "higher": "University degree or higher",
+}
+MARITAL_STATUS = {
+    "married": "Married",
+    "single": "Single",
+    "separated": "Divorced or separated",
+    "widowed": "Widowed",
+}
+EMPLOYMENT_STATUS = {
+    "employed": "Employed (private sector or own business)",
+    "civil_servant": "Public sector employee",
+    "retired": "Retired",
+    "not_working": "Not working, or a student",
+}
+HOUSING = {
+    "own_or_family_house": "In my own or a family-owned home",
+    "with_parents": "With my parents",
+    "rented": "Rented home",
+    "other": "Other (staff or social housing, etc.)",
+}
+
+
+def clear_form():
+    """Formu boşaltır: anahtarlar değişince alanlar baştan oluşur."""
+    st.session_state["form_version"] = st.session_state.get("form_version", 0) + 1
+    for name in ("result", "last_payload", "previous", "saved"):
+        st.session_state.pop(name, None)
 
 
 def render_applicant_form():
+    """Formu çizer. (gönderildi mi, başvuru, eksik alanlar) döndürür."""
 
-    st.markdown("## 👤 Applicant Overview")
+    # Sonuç ekranından dönünce önceki cevaplar formda kalır
+    saved = st.session_state.get("last_payload") or {}
+    version = st.session_state.get("form_version", 0)
+    missing = []
 
-    # ==================================================
-    # FINANCIAL PROFILE
-    # ==================================================
+    def key(name):
+        return f"{name}_{version}"
 
-    with st.expander("💰 Financial Profile", expanded=True):
-
-        c1, c2 = st.columns(2)
-
-        with c1:
-
-            income = st.number_input(
-                "Annual Income",
-                min_value=0,
-                value=300000,
-                step=1000,
-            )
-
-            credit = st.number_input(
-                "Credit Amount",
-                min_value=0,
-                value=100000,
-                step=1000,
-            )
-
-        with c2:
-
-            goods = st.number_input(
-                "Goods Price",
-                min_value=0,
-                value=80000,
-                step=1000,
-            )
-
-            annuity = st.number_input(
-                "Annual Payment",
-                min_value=0,
-                value=5000,
-                step=100,
-            )
-
-        annuity_credit_ratio = annuity / credit if credit else 0
-        percentage = annuity_credit_ratio * 100
-
-        # ------------------------------
-        # LIVE PAYMENT BURDEN
-        # ------------------------------
-
-        fig = go.Figure(
-            data=[
-                go.Pie(
-                    values=[percentage, max(0, 100 - percentage)],
-                    hole=0.72,
-                    marker_colors=["#0A93A6", "#E2E8F0"],
-                    hoverinfo="none",
-                    textinfo="none",
-                )
-            ]
+    def number(label, name, help=None, **kwargs):
+        value = st.number_input(
+            label, value=saved.get(name), key=key(name), help=help, **kwargs
         )
+        if value is None:
+            missing.append(label)
+        return value
 
-        fig.update_layout(
-            showlegend=False,
-            margin=dict(t=0, b=0, l=0, r=0),
-            width=90,
-            height=90,
-            paper_bgcolor="rgba(0,0,0,0)",
-            plot_bgcolor="rgba(0,0,0,0)",
+    def choice(label, name, options, help=None):
+        keys = list(options)
+        value = st.selectbox(
+            label, keys,
+            index=keys.index(saved[name]) if name in saved else None,
+            format_func=options.get, placeholder="Select",
+            key=key(name), help=help,
         )
+        if value is None:
+            missing.append(label)
+        return value
 
-        g1, g2 = st.columns([1, 6])
+    def yes_no(label, name):
+        return choice(label, name, {True: "Yes", False: "No"})
 
-        with g1:
-            st.plotly_chart(
-                fig,
-                config={"displayModeBar": False},
-                use_container_width=False,
-            )
+    st.markdown("## 👤 Your Details")
+    st.caption("Enter all amounts in Turkish lira (TL).")
 
-        with g2:
-
-            st.markdown(
-                f"""
-<div style="margin-top:5px">
-
-<span style="font-size:13px;font-weight:600;color:#64748B;">
-Payment Burden Ratio
-</span>
-
-<br>
-
-<span style="font-size:28px;font-weight:700;color:#0F172A;">
-{percentage:.2f}%
-</span>
-
-<br>
-
-<span style="font-size:12px;color:#94A3B8;">
-Payment burden is {percentage:.2f}% of requested credit.
-</span>
-
-</div>
-""",
-                unsafe_allow_html=True,
-            )
-
-    # ==================================================
-    # CREDIT SCORES
-    # ==================================================
-
-    with st.expander("📊 Credit Assessment Scores"):
-
-        c1, c2, c3 = st.columns(3)
-
-        with c1:
-            ext1 = st.slider("Financial Stability", 0.0, 1.0, 0.70, 0.01)
-
-        with c2:
-            ext2 = st.slider("External Credit Score", 0.0, 1.0, 0.75, 0.01)
-
-        with c3:
-            ext3 = st.slider("Credit History Score", 0.0, 1.0, 0.75, 0.01)
-
-    # ==================================================
-    # CREDIT HISTORY
-    # ==================================================
-
-    with st.expander("📚 Credit History"):
-
+    with st.expander("💰 Income and loan", expanded=True):
         c1, c2 = st.columns(2)
-
         with c1:
-            active_contracts = st.number_input(
-                "Active Contracts",
-                min_value=0,
-                value=1,
-            )
-
+            income = number(
+                "Monthly net income (TL)", "monthly_income",
+                "The total amount you take home each month.", min_value=1, step=1000)
+            credit = number(
+                "Loan amount you want (TL)", "credit_amount",
+                min_value=1, step=1000)
         with c2:
-            late_payment_ratio = st.slider(
-                "Late Payment Ratio",
-                0.0,
-                1.0,
-                0.05,
-                0.01,
-            )
+            payment = number(
+                "Monthly installment you plan to pay (TL)", "monthly_payment",
+                "The monthly installment shown by your bank's loan calculator. "
+                "If you don't know it, enter what you can pay each month.",
+                min_value=1, step=500)
+            if income and payment:
+                st.caption(
+                    f"The installment is {payment / income * 100:.0f}% of your monthly income.")
 
-    # ==================================================
-    # PERSONAL INFORMATION
-    # ==================================================
-
-    with st.expander("👤 Personal Information"):
-
+    with st.expander("👤 Personal details", expanded=True):
         c1, c2 = st.columns(2)
-
         with c1:
-
-            age = st.number_input(
-                "Age",
-                min_value=18,
-                max_value=100,
-                value=40,
-            )
-
-            gender = st.selectbox(
-                "Gender",
-                ["M", "F"],
-            )
-
+            age = number("Age", "age", min_value=18, max_value=100)
+            education = choice("Education", "education", EDUCATION)
+            marital = choice("Marital status", "marital_status", MARITAL_STATUS)
         with c2:
+            household = number(
+                "How many people live in your home?", "household_size",
+                "Include yourself.", min_value=1, max_value=20)
+            children = number(
+                "How many of your children live with you?", "children",
+                min_value=0, max_value=19)
 
-            family = st.number_input(
-                "Household Members",
-                min_value=1,
-                value=3,
-            )
-
-            children = st.number_input(
-                "Children",
-                min_value=0,
-                value=1,
-            )
-
-    # ==================================================
-    # EMPLOYMENT
-    # ==================================================
-
-    with st.expander("💼 Employment & Assets"):
-
+    with st.expander("💼 Work and home", expanded=True):
         c1, c2 = st.columns(2)
-
         with c1:
-
-            employment = st.number_input(
-                "Employment Duration (Years)",
-                min_value=0,
-                max_value=60,
-                value=15,
-            )
-
-            car = st.selectbox(
-                "Own Car",
-                ["Y", "N"],
-            )
-
+            employment = choice(
+                "Employment status", "employment_status", EMPLOYMENT_STATUS)
+            years = 0
+            if employment in ("employed", "civil_servant"):
+                years = number(
+                    "Years in your current job", "employment_years",
+                    "Enter 0 if less than one year.", min_value=0, max_value=60)
+            housing = choice("Where do you live?", "housing", HOUSING)
         with c2:
+            owns_home = yes_no("Do you own a home?", "owns_home")
+            owns_car = yes_no("Do you own a car?", "owns_car")
 
-            realty = st.selectbox(
-                "Own Realty",
-                ["Y", "N"],
-            )
-
-    # ==================================================
-    # PAYLOAD
-    # ==================================================
+    with st.expander("📚 Existing loans", expanded=True):
+        c1, c2 = st.columns(2)
+        with c1:
+            loans = number(
+                "How many loans are you paying now?", "active_loans",
+                "Include credit cards. Enter 0 if none.",
+                min_value=0, max_value=50)
+        with c2:
+            paid = number(
+                "Installments paid in the last 12 months", "installments_12m",
+                "Total across all your loans. Enter 0 if none.",
+                min_value=0, max_value=500)
+            late = 0
+            if paid:
+                late = number(
+                    "How many of them were paid late?", "late_installments_12m",
+                    min_value=0, max_value=500)
 
     payload = {
-
-        "AMT_INCOME_TOTAL": income,
-        "AMT_GOODS_PRICE": goods,
-        "AMT_CREDIT": credit,
-        "AMT_ANNUITY": annuity,
-
-        "annuity_credit_ratio": annuity_credit_ratio,
-
-        "EXT_SOURCE_1": ext1,
-        "EXT_SOURCE_2": ext2,
-        "EXT_SOURCE_3": ext3,
-
-        "CODE_GENDER": gender,
-
-        "FLAG_OWN_CAR": car,
-        "FLAG_OWN_REALTY": realty,
-
-        "CNT_FAM_MEMBERS": family,
-        "CNT_CHILDREN": children,
-
-        "active_contracts": active_contracts,
-        "late_payment_ratio": late_payment_ratio,
-
-        "DAYS_BIRTH": -(age * 365),
-        "DAYS_EMPLOYED": -(employment * 365),
+        "monthly_income": income,
+        "credit_amount": credit,
+        "monthly_payment": payment,
+        "age": age,
+        "education": education,
+        "marital_status": marital,
+        "household_size": household,
+        "children": children,
+        "employment_status": employment,
+        "employment_years": years,
+        "housing": housing,
+        "owns_home": owns_home,
+        "owns_car": owns_car,
+        "active_loans": loans,
+        "installments_12m": paid,
+        "late_installments_12m": late,
     }
 
-    # ==================================================
-    # BUTTONS
-    # ==================================================
-
-    st.markdown("<br>", unsafe_allow_html=True)
-
     _, center, _ = st.columns([2, 3, 2])
-
     with center:
-
         b1, b2 = st.columns(2)
-
         with b1:
-            reset = st.button(
-                "↺ Reset",
-                use_container_width=True,
-            )
-
+            st.button("↺ Clear form", on_click=clear_form, use_container_width=True)
         with b2:
             submitted = st.button(
-                "🔍 Analyze Credit Risk",
-                use_container_width=True,
-                type="primary",
-            )
+                "🔍 Assess", type="primary", use_container_width=True)
 
-    if reset:
-        st.rerun()
+    return submitted, payload, missing
 
-    return submitted, reset, payload
+
+def find_errors(p):
+    """Birbiriyle uyuşmayan cevapları bulur. API de aynı kontrolleri yapar."""
+    errors = []
+    if p["monthly_payment"] > p["credit_amount"]:
+        errors.append("The monthly installment cannot be higher than the loan amount.")
+    if p["children"] >= p["household_size"]:
+        errors.append("The number of people in your home, including you, must be higher than the number of children.")
+    if p["late_installments_12m"] > p["installments_12m"]:
+        errors.append("Late installments cannot be more than installments paid.")
+    if p["employment_years"] > p["age"] - 14:
+        errors.append("Your years in the job do not match your age.")
+    return errors

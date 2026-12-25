@@ -40,6 +40,9 @@ class FAISSStore:
         results = []
 
         for i in indices[0]:
+            # FAISS yeterli belge yoksa -1 döndürür
+            if i < 0:
+                continue
             results.append({
                 "text": self.texts[i],
                 "metadata": self.metadata[i]

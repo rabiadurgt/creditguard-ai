@@ -1,307 +1,141 @@
 # 🛡️ CreditGuard AI
 
-### AI-Powered Credit Risk Assessment & Decision Support System
+### Explainable credit pre-assessment: machine learning, rules and policy retrieval
 
-CreditGuard AI is an end-to-end **AI-powered credit risk assessment and decision support platform** that combines **Machine Learning, Explainable AI, RAG-based policy intelligence, business rules, and an AI decision agent**.
+CreditGuard AI estimates the risk of payment difficulty for a loan application, explains the result, and recalculates what would improve it. Anyone can try it without an account.
 
-The system goes beyond predicting default probability. It transforms model predictions into an auditable credit decision:
+It is a portfolio project. It is not connected to a bank and does not make real credit decisions. Amounts are in Turkish lira (TL).
 
-**APPROVE · REVIEW · REJECT**
+![Credit simulator](assets/screenshots/simulator.png)
 
-Each decision is supported by risk scores, explanations, policy matches, triggered business rules, confidence information, and monitoring data.
+---
+
+## ✨ What It Does
+
+1. **Form:** 16 questions an applicant can answer without technical knowledge.
+2. **Result:** `Positive`, `Borderline` or `Negative`, with a risk score.
+3. **Reasons:** the rules and policies that applied, and the inputs that moved the model most (TreeSHAP).
+4. **Suggestions:** the smallest change in amount, installment, open loans or late payments that improves the result. Each one comes from re-running the assessment. Suggestions that would exceed the legal loan term are left out. Age, marital status and similar inputs are never suggested.
+5. **Retry:** change the amount or installment and compare with the previous result.
+6. **Simulator:** move the amount, installment and income sliders and see the risk curve and the highest amount that still gets a positive result. It opens with your latest or saved result, or with an example applicant if you have none.
+
+Results are stored only when a signed-in user saves them.
+
+![Assessment result](assets/screenshots/result.png)
 
 ---
 
 ## 🏗️ Architecture
 
-![CreditGuard AI Architecture](assets/architecture.png)
-
-CreditGuard AI follows a modular architecture that separates **data processing, machine learning, explainability, policy intelligence, decision logic, API inference, and the user interface**.
-
-The system demonstrates how an ML prediction can be transformed into a complete and interpretable **credit decision workflow**.
-
----
-
-## ✨ Key Features
-
-* **LightGBM Credit Risk Model** — Predicts default probability using Optuna optimization and 5-fold cross-validation.
-
-* **Hybrid Decision Agent** — Combines ML risk scores, business rules, and policy evaluation to generate the final credit decision.
-
-* **RAG Policy Intelligence** — Retrieves and reranks relevant credit policies using embeddings and FAISS.
-
-* **Explainable AI** — Uses SHAP to identify the features contributing most strongly to individual predictions.
-
-* **FastAPI Inference API** — Provides real-time credit risk prediction through REST endpoints.
-
-* **Streamlit Dashboard** — Provides interactive risk assessment, explainability, policy exploration, AI-assisted decisions, and system monitoring.
-
-* **Audit & Monitoring** — Tracks predictions, decisions, confidence, response time, and system-level metrics.
-
----
-
-## 🎯 Credit Decision Framework
-
-The final decision is based on the project's risk scoring and decision logic.
-
-| Final Risk Score | Decision       |
-| ---------------: | -------------- |
-|         `< 0.10` | 🟢 **APPROVE** |
-|  `0.10 – < 0.25` | 🟡 **REVIEW**  |
-|         `≥ 0.25` | 🔴 **REJECT**  |
-
-> These are project-specific decision thresholds and are not intended to represent universal banking or regulatory standards.
-
----
-## 🎥 Project Demo
-
-Watch the demo video to explore CreditGuard AI's end-to-end credit risk assessment workflow, interactive dashboards, Explainable AI, RAG-based policy intelligence, and AI decision agent.
-
-[▶️ Watch CreditGuard AI Demo](https://drive.google.com/file/d/14rKJe5IFnvH3ZNjXbBY94yIqKMQy8tEn/view?usp=sharing)
----
-
-## 🖥️ Dashboard
-
-The CreditGuard AI dashboard provides a complete view of the credit assessment workflow.
-
-| Page                       | Purpose                                                        |
-| -------------------------- | -------------------------------------------------------------- |
-| 📊 **Executive Dashboard** | Credit risk KPIs and portfolio overview                        |
-| 🔍 **Explainable AI**      | SHAP-based prediction explanations                             |
-| 🤖 **AI Decision Agent**   | Final credit decision and reasoning                            |
-| 📚 **Policy Explorer**     | Policy retrieval, matching, and inspection                     |
-| 🖥️ **System Monitor**     | Prediction, performance, risk analytics, and system monitoring |
-
-### Executive Dashboard
-
-Provides a high-level overview of credit risk metrics, decisions, model information, and prediction statistics.
-
-![Executive Dashboard](assets/screenshots/01_executive_dashboard.png)
-
----
-
-### Risk Prediction
-
-Displays the applicant's predicted default probability, risk level, decision, confidence, and supporting information.
-
-![Risk Prediction](assets/screenshots/02_risk_prediction_result.png)
-
----
-
-### Explainable AI
-
-Provides detailed feature-level explanations using SHAP, including feature ranking, impact, and contribution direction.
-
-![Explainable AI - SHAP Feature Impact](assets/screenshots/03_explainable_ai_shap_details.png)
-
----
-
-### AI Decision Agent
-
-Combines the model prediction with business rules and retrieved policy information to generate an auditable credit decision.
-
-The decision view includes:
-
-* Executive Decision
-* Decision Reasoning
-* Policy Evidence
-* Audit Trail
-
-![AI Decision Agent](assets/screenshots/04_ai_decision_agent.png)
-
----
-
-### Policy Explorer
-
-Provides an interface for exploring the credit policy knowledge base, including policy statistics and individual policy knowledge cards.
-
-![Policy Explorer](assets/screenshots/05_policy_explorer.png)
-
----
-
-### System Monitor — Overview
-
-The System Monitor provides real-time monitoring information including live monitoring metrics, model information, and prediction history.
-
-![System Monitor Overview](assets/screenshots/06_system_monitor_overview.png)
-
----
-
-### System Monitor — Risk Analytics
-
-The risk analytics section provides deeper monitoring of credit predictions, including high-risk applications and prediction/risk distribution visualizations.
-
-![System Monitor Risk Analytics](assets/screenshots/07_system_monitor_risk_analytics.png)
-
----
-
-## 🔍 Explainable AI
-
-SHAP is used **only for model explainability** and is intentionally excluded from the risk and decision score.
-
-```text
-Applicant Features
-        │
-        ▼
-    LightGBM
-        │
-        ▼
-Default Probability
-        │
-        ▼
-       SHAP
-        │
-        ▼
-Feature Contributions
+```mermaid
+flowchart LR
+    F[Application form<br/>Streamlit] --> API[FastAPI]
+    API --> M[LightGBM<br/>14 features]
+    API --> R[Rules]
+    API --> P[Policy retrieval<br/>MiniLM + FAISS]
+    M --> D[Decision score]
+    R --> D
+    P --> D
+    M --> S[TreeSHAP reasons]
+    D --> O[Result and suggestions]
+    S --> O
+    O -. on request .-> DB[(SQLite)]
 ```
 
-The Explainable AI dashboard highlights the features contributing most strongly to each prediction.
+---
 
-This allows users to understand **why a particular applicant received a specific risk score** without mixing explainability outputs into the underlying model prediction.
+## 🎯 Decision
+
+The decision score is the higher of the model's probability and the fused score
+(model 55%, rules 30%, policies 15%). Rules and policies can only make the result
+stricter; they never lower the risk the model sees.
+
+| Decision score   | API value | Shown as   |
+| ---------------: | --------- | ---------- |
+|         `< 0.10` | `APPROVE` | Positive   |
+|  `0.10 – < 0.25` | `REVIEW`  | Borderline |
+|         `≥ 0.25` | `REJECT`  | Negative   |
+
+### Rules
+
+Each rule that applies adds points; 100 points equal a risk of 1.0 (`src/agent/business_rules.py`).
+
+| Rule | Points |
+| --- | ---: |
+| Net monthly income below 36,500 TL | 20 |
+| Credit amount above twice the yearly income | 25 |
+| Installment above 30% of monthly income | 15 |
+| Installment above half of monthly income | always `REJECT` |
+| Less than one year in the current job | 20 |
+| Not working | 20 |
+| Younger than 25 | 10 |
+| More than 40% of installments late in the last 12 months | 25 |
+| Five or more open loans | 15 |
+| Household of six or more | 5 |
+
+The thresholds, weights and rule points were chosen for this project. They are not banking standards.
 
 ---
 
-## 📚 RAG & Policy Intelligence
+### Legal loan term
 
-Credit decisions can require more than a model prediction. CreditGuard AI therefore includes a policy intelligence layer that retrieves relevant policy information and incorporates it into the decision workflow.
-
-### Policy Knowledge Base
-
-The current knowledge base includes:
-
-```text
-data/policies/
-
-├── policy_income.md
-├── policy_credit.md
-├── policy_employment.md
-├── policy_family.md
-└── policy_collateral.md
-```
-
-### RAG Pipeline
-
-```text
-Documents
-    ↓
-Chunking
-    ↓
-Embedding
-    ↓
-FAISS Vector Store
-    ↓
-Retrieval
-    ↓
-LLM Reranking
-    ↓
-Policy Matching
-```
-
-The retrieved policies provide additional context for the AI decision agent and help connect model predictions with predefined credit policies.
+Consumer loans can run for at most 36 months up to 250,000 TL and 24 months above it (BDDK decision no. 11620, 17 December 2026). The form does not ask for a term, so the app divides the amount by the installment. This leaves out interest, so the real term is longer. When even this figure is over the limit, the app shows a warning; the result itself does not change. The limits are in `src/config/limits.py`.
 
 ---
 
-## 🤖 AI Decision Agent
+## 📊 Model
 
-The decision layer combines multiple sources of information instead of relying exclusively on the ML prediction.
+**Data:** [Home Credit Default Risk](https://www.kaggle.com/c/home-credit-default-risk), 307,511 past loans, 8.1% with payment difficulty.
 
-```text
-                 ┌──────────────────┐
-                 │  ML Risk Score    │
-                 └────────┬─────────┘
-                          │
-                          ▼
-                 ┌──────────────────┐
-                 │ Business Rules   │
-                 └────────┬─────────┘
-                          │
-                          ▼
-                 ┌──────────────────┐
-                 │ Policy Matching  │
-                 └────────┬─────────┘
-                          │
-                          ▼
-                 ┌──────────────────┐
-                 │ Decision Agent   │
-                 └────────┬─────────┘
-                          │
-                          ▼
-              APPROVE · REVIEW · REJECT
+**Model:** LightGBM on 14 features that an applicant can know (`src/customer/features.py`): credit / income, installment / income, age, years in job, employment status, education, marital status, housing, household size, children, car and home ownership, open loans, and the share of late installments in the last 12 months. Amounts enter only as ratios, because the dataset does not state its currency.
+
+| Metric (5-fold cross-validation) |     Result |
+| -------------------------------- | ---------: |
+| Mean ROC-AUC                     | **0.6701** |
+| Standard deviation               | **0.0010** |
+
+Out-of-fold groups, by the model's probability alone:
+
+| Group      | Share of loans | Actual payment difficulty |
+| ---------- | -------------: | ------------------------: |
+| Positive   |          73.4% |                      5.8% |
+| Borderline |          25.4% |                     13.9% |
+| Negative   |           1.3% |                     25.3% |
+
+### Accuracy given up on purpose
+
+* **External credit scores were removed.** The earlier model with all features reached 0.789 ROC-AUC on a holdout set, but it needed scores that applicants cannot know.
+* **The credit / installment ratio was removed.** With it, ROC-AUC was 0.710, but the model had memorized the original lender's product tariffs. When the installment was varied by ±20%, the result flipped back and forth for 45% of a 1,500-person sample. Without it, for none.
+* **Monotonic constraints were added.** With everything else equal, a higher installment or credit amount never lowers the estimated risk.
+
+Retrain from the project root (requires `data/processed/train_feature_store.parquet`):
+
+```bash
+python -m src.customer.train
 ```
-
-The resulting decision can include:
-
-* Risk score
-* Risk level
-* Final decision
-* Model confidence
-* Triggered business rules
-* Relevant policy matches
-* Decision reasoning
-* Audit information
 
 ---
 
-## 📊 Machine Learning
+## 📚 Policy Retrieval (RAG)
 
-### Dataset
+Five short policy documents in `data/policies/` are embedded with `all-MiniLM-L6-v2`, searched with FAISS and ordered by a keyword score. Each retrieved policy is then applied with thresholds in code. With only five documents, all of them are retrieved every time; the structure is there so that more can be added. No large language model is used.
 
-**Home Credit Default Risk**
-
-The feature engineering pipeline combines application, bureau, previous application, installment, POS-CASH, credit card, and bureau balance information into engineered financial and behavioral features.
-
-Examples include:
-
-```text
-credit_income_ratio
-annuity_income_ratio
-credit_term
-age_years
-employment_years
-income_per_family_member
-bureau_total_debt
-bureau_debt_credit_ratio
-approval_rate
-refusal_rate
-```
-
-### Model
-
-The primary credit risk model is **LightGBM**, optimized using **Optuna** and evaluated using **5-fold cross-validation**.
-
-### Model Performance
-
-| Metric             |        Result |
-| ------------------ | ------------: |
-| Mean ROC-AUC       |    **0.7828** |
-| Standard Deviation |    **0.0029** |
-| Validation         | **5-Fold CV** |
-
-> These are development evaluation results on the project dataset and should not be interpreted as production lending performance.
+The minimum income is `MIN_MONTHLY_INCOME_TL` in `src/config/limits.py`. Keep it in sync with `data/policies/policy_income.md`.
 
 ---
 
-## 🧰 Technology Stack
+## ⚠️ Limits
 
-### Machine Learning
+* The data is not from Turkey, and performance on Turkish applicants has not been measured.
+* The information entered is not verified.
+* The model uses inputs such as age and marital status. Fairness between groups has not been measured yet.
+* Suggestions show how the estimate changes. They do not guarantee the same effect in real life.
 
-`Python · LightGBM · Scikit-learn · Optuna · Pandas · NumPy · SHAP`
+---
 
-### Generative AI & RAG
+## 🧰 Technology
 
-`FAISS · Sentence Transformers · MiniLM · LLM Reranking · RAG`
-
-### Backend
-
-`FastAPI · Uvicorn · Pydantic`
-
-### Frontend
-
-`Streamlit · Plotly`
-
-### Development
-
-`Git · GitHub · Jupyter`
+`Python · LightGBM · scikit-learn · pandas · FAISS · sentence-transformers · FastAPI · Pydantic · SQLAlchemy · SQLite · Streamlit · pytest`
 
 ---
 
@@ -309,190 +143,90 @@ The primary credit risk model is **LightGBM**, optimized using **Optuna** and ev
 
 ```text
 creditguard-ai/
-│
-├── assets/
-│   ├── architecture.png
-│   └── screenshots/
-│       ├── 01_executive_dashboard.png
-│       ├── 02_risk_prediction_result.png
-│       ├── 03_explainable_ai_shap_details.png
-│       ├── 04_ai_decision_agent.png
-│       ├── 05_policy_explorer.png
-│       ├── 06_system_monitor_overview.png
-│       └── 07_system_monitor_risk_analytics.png
-│
-├── data/
-│   └── policies/
-│
-├── notebooks/
-│
+├── artifacts/        model and training record
+├── data/policies/    policy documents
+├── notebooks/        exploration and earlier models
 ├── src/
-│   ├── agent/
-│   ├── api/
+│   ├── agent/        rules, policies, decision
+│   ├── api/          FastAPI application and accounts
+│   ├── config/       limits, database, tables
+│   ├── customer/     form schema, features, training, suggestions, simulator
 │   ├── explainability/
-│   ├── rag/
-│   └── utils/
-│
+│   └── rag/          policy retrieval
 ├── streamlit/
-│   ├── components/
-│   ├── pages/
-│   ├── ui/
-│   └── utils/
-│
-├── artifacts/
-├── requirements.txt
-├── .gitignore
-└── README.md
+│   ├── Home.py       menu
+│   ├── ui/           shared screen parts
+│   └── views/        pages
+└── tests/
 ```
 
 ---
 
 ## 🚀 Installation
 
-### 1. Clone the Repository
-
 ```bash
 git clone https://github.com/rabiadurgt/creditguard-ai.git
 cd creditguard-ai
-```
-
-### 2. Create a Virtual Environment
-
-```bash
 python -m venv venv
-```
-
-### Windows
-
-```bash
 venv\Scripts\activate
-```
-
-### 3. Install Dependencies
-
-```bash
 pip install -r requirements.txt
 ```
 
----
+No database setup is needed: the API creates a local SQLite file, `data/creditguard.db`, on first start. To use PostgreSQL instead, add these lines to `.env`:
 
-## ▶️ Run the Application
+```text
+DB_BACKEND=postgresql
+DATABASE_URL=postgresql+psycopg://USER:PASSWORD@localhost:5432/DATABASE
+```
 
-CreditGuard AI consists of a **FastAPI backend** and a **Streamlit frontend**.
+## ▶️ Run
 
-### 1. Start FastAPI
-
-From the project root:
+Start the API from the project root:
 
 ```bash
-uvicorn src.api.app:app --reload
+uvicorn src.api.app:app --port 8000
 ```
 
-API:
-
-```text
-http://127.0.0.1:8000
-```
-
-Swagger documentation:
-
-```text
-http://127.0.0.1:8000/docs
-```
-
-### 2. Start Streamlit
-
-Open another terminal:
+Start the interface in a second terminal:
 
 ```bash
 cd streamlit
 streamlit run Home.py
 ```
 
-Dashboard:
+The interface opens at `http://localhost:8501`. API documentation is at `http://127.0.0.1:8000/docs`.
 
-```text
-http://localhost:8501
+## 🧪 Tests
+
+```bash
+python -m pytest tests
 ```
 
 ---
 
 ## 🔌 API
 
-### `POST /predict`
-
-The prediction endpoint provides real-time credit risk assessment.
-
-The response can include:
-
-```text
-Risk Score
-Decision
-Risk Level
-Confidence
-Explanations
-Policy Matches
-Audit Information
-Response Time
-```
-
-Interactive API documentation:
-
-```text
-http://127.0.0.1:8000/docs
-```
+| Endpoint | Who | Purpose |
+| --- | --- | --- |
+| `POST /predict` | Everyone | Evaluate; nothing is stored |
+| `POST /simulate` | Everyone | Risk by loan amount, and the highest amount with a positive result |
+| `POST /applications` | Signed in | Evaluate and save |
+| `GET /applications` | Signed in | Own saved results |
+| `POST /auth/register`, `/auth/login`, `/auth/logout` | Everyone | Account and session (8 hours) |
 
 ---
 
-## 🔄 End-to-End Decision Flow
+## 🎥 Demo of the Earlier Version
 
-```text
-Applicant Data
-      ↓
-Feature Engineering
-      ↓
-Feature Store
-      ↓
-LightGBM Prediction
-      ↓
-Default Probability
-      ↓
-┌─────────────────────────────┐
-│ Hybrid Decision Layer       │
-│                             │
-│ • Business Rules            │
-│ • RAG Policy Retrieval      │
-│ • Policy Matching           │
-│ • Decision Agent            │
-└──────────────┬──────────────┘
-               ↓
-      Final Credit Decision
-               ↓
-   APPROVE / REVIEW / REJECT
-               ↓
-┌─────────────────────────────┐
-│ Explainability & Audit      │
-│                             │
-│ • SHAP Contributions        │
-│ • Confidence                │
-│ • Policy Matches            │
-│ • Triggered Rules           │
-│ • Response Time             │
-└─────────────────────────────┘
-```
+[Watch the video](https://drive.google.com/file/d/14rKJe5IFnvH3ZNjXbBY94yIqKMQy8tEn/view?usp=sharing). It shows the first version of the interface; the screens above are current.
 
 ---
 
-## 🔮 Future Improvements
+## 🔮 Next Steps
 
-* Automated model retraining
-* Data and model drift monitoring
-* Docker / CI/CD deployment
-* Model registry integration
-* RAG evaluation framework
-* Human-in-the-loop review workflow
 * Fairness and bias analysis
-* Production-grade monitoring
+* Validation on Turkish data
+* Docker and CI
 
 ---
 

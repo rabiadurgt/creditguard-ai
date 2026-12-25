@@ -41,6 +41,12 @@ artifacts/metrics/
 !artifacts/metadata/
 
 # =========================
+# LOCAL DATABASE
+# =========================
+data/*.db
+data/*.db-*
+
+# =========================
 # LOGS
 # =========================
 logs/
@@ -68,3 +74,15 @@ htmlcov/
 # =========================
 .DS_Store
 Thumbs.db
+
+# =========================
+# REPLACED FILES (local only)
+# =========================
+_eski_dosyalar/
+
+# =========================
+# LOCAL TOOLS
+# =========================
+.agents/
+.claude/
+test_db_connection.py

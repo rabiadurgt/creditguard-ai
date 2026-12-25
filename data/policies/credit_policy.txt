@@ -1,4 +1,4 @@
-Applicants with income below 100k and credit ratio > 2 are considered HIGH risk.
+Applicants with net monthly income below 36500 TL and credit ratio > 2 are considered HIGH risk.
 Employment duration less than 1 year increases default probability significantly.
 High annuity-to-income ratio (>0.4) indicates liquidity risk.
 Car ownership reduces risk score moderately.

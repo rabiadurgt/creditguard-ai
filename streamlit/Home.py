@@ -1,144 +1,44 @@
 import streamlit as st
+
+import api_client
 from styles import load_css
+from ui import session
 
-st.set_page_config(
-    page_title="CreditGuard AI",
-    page_icon="🏦",
-    layout="wide"
-)
+st.set_page_config(page_title="CreditGuard AI", page_icon="🏦", layout="wide")
+st.markdown(load_css(), unsafe_allow_html=True)
 
-st.markdown(
-    load_css(),
-    unsafe_allow_html=True
-)
+user = session.user()
 
-# ======================================================
-# HEADER
-# ======================================================
+pages = [
+    st.Page("views/ana_sayfa.py", title="Home", icon="🏠", default=True),
+    st.Page("views/degerlendirme.py", title="Credit Assessment", icon="📝",
+            url_path="assessment"),
+    st.Page("views/simulator.py", title="Credit Simulator", icon="📈"),
+]
+if user:
+    pages.append(st.Page("views/kayitli_sonuclar.py", title="My Saved Results", icon="📂",
+                         url_path="saved-results"))
+else:
+    pages.append(st.Page("views/giris.py", title="Sign In", icon="🔑",
+                         url_path="sign-in"))
 
-st.title("🏦 CreditGuard AI")
+page = st.navigation(pages)
+if page.title != "Credit Assessment":
+    # Simülatörden forma giden kişi başka sayfaya geçti
+    st.session_state.pop("back_to_simulator", None)
 
-st.caption(
-    """
-AI-powered Credit Risk Decision Support Platform
+if user:
+    st.sidebar.caption(f"👤 {user['full_name']}")
+    if st.sidebar.button("Sign out", use_container_width=True):
+        try:
+            api_client.logout()
+        except api_client.ApiError:
+            pass  # Servis kapalı olsa da bu ekrandaki oturum kapanır
+        session.end("You have signed out.")
+        st.rerun()
 
-**LightGBM • SHAP • RAG • FastAPI • Streamlit**
-"""
-)
+    # Giriş yapmadan önce alınan sonuca geri dön
+    if st.session_state.pop("just_logged_in", False) and st.session_state.get("result"):
+        st.switch_page("views/degerlendirme.py")
 
-st.markdown("---")
-
-# ======================================================
-# INTRODUCTION
-# ======================================================
-
-st.markdown(
-    """
-## 👋 Welcome
-
-CreditGuard AI is an end-to-end AI-powered decision support platform for
-credit risk assessment.
-
-The platform combines:
-
-- 🤖 LightGBM Risk Prediction
-- 🔍 SHAP Explainability
-- 📚 Retrieval-Augmented Generation (RAG)
-- 🧠 AI Decision Engine
-- 📋 Policy-Aware Reasoning
-
-Use the navigation menu on the left to explore each module.
-"""
-)
-
-# ======================================================
-# TECHNOLOGY STACK
-# ======================================================
-
-st.markdown("---")
-
-st.subheader("🛠️ Technology Stack")
-
-col1, col2, col3 = st.columns(3)
-
-with col1:
-    st.info(
-        """
-### 🤖 Machine Learning
-
-- LightGBM
-- Optuna
-- Feature Engineering
-"""
-    )
-
-with col2:
-    st.info(
-        """
-### 🧠 Explainable AI
-
-- SHAP
-- Feature Importance
-- Natural Language Explanations
-"""
-    )
-
-with col3:
-    st.info(
-        """
-### 📚 AI Decision Support
-
-- FAISS
-- MiniLM
-- RAG
-- Decision Agent
-"""
-    )
-
-# ======================================================
-# ARCHITECTURE
-# ======================================================
-
-st.markdown("---")
-
-st.subheader("🏗️ System Architecture")
-
-st.success(
-    """
-📥 Application
-
-⬇️
-
-⚙️ Feature Engineering
-
-⬇️
-
-🤖 LightGBM Prediction
-
-⬇️
-
-🔍 SHAP Explainability
-
-⬇️
-
-📚 RAG Policy Retrieval
-
-⬇️
-
-🧠 AI Decision Engine
-
-⬇️
-
-✅ Credit Recommendation
-"""
-)
-
-# ======================================================
-# FOOTER
-# ======================================================
-
-st.markdown("---")
-
-st.caption(
-    "CreditGuard AI v1.0 • AI Decision Support Platform"
-)
+page.run()

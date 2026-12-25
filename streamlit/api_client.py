@@ -1,45 +1,80 @@
 import requests
-import time
+import streamlit as st
+
+API_URL = "http://127.0.0.1:8000"
 
 
-def predict_credit(payload):
+class ApiError(Exception):
+    """Kullanıcıya gösterilebilecek bir hata."""
 
-    start = time.perf_counter()
 
-    response = requests.post(
-        "http://127.0.0.1:8000/predict",
-        json=payload
-    )
+class SessionExpired(ApiError):
+    """Oturum süresi dolmuş."""
 
-    elapsed = (time.perf_counter() - start) * 1000
 
-    if response.status_code != 200:
+def _request(method, path, **kwargs):
 
-        print("=" * 60)
-        print("API ERROR")
-        print("Status:", response.status_code)
-        print(response.text)
-        print("=" * 60)
-
-    response.raise_for_status()
-
-    result = response.json()
-
-    result["response_time_ms"] = round(elapsed, 1)
-
-    return result
-
-def check_api_health():
+    token = st.session_state.get("token")
+    headers = {"Authorization": f"Bearer {token}"} if token else {}
 
     try:
-
-        response = requests.get(
-            "http://127.0.0.1:8000/health",
-            timeout=2
+        response = requests.request(
+            method, API_URL + path, headers=headers, timeout=60, **kwargs
         )
+    except requests.RequestException:
+        raise ApiError(
+            "The service could not be reached. Please try again in a moment."
+        ) from None
 
-        return response.status_code == 200
+    if response.ok:
+        return response.json() if response.content else None
 
-    except Exception:
+    try:
+        detail = response.json().get("detail")
+    except ValueError:
+        detail = None
 
-        return False
+    if response.status_code == 401 and token:
+        raise SessionExpired("Your session has expired. Please sign in again.")
+
+    if isinstance(detail, str):
+        raise ApiError(detail)
+
+    if response.status_code == 422:
+        raise ApiError("Some of the information is not valid. Please check it.")
+
+    raise ApiError("Something went wrong. Please try again.")
+
+
+def login(email, password):
+    return _request("POST", "/auth/login", json={"email": email, "password": password})
+
+
+def register(full_name, email, password):
+    return _request("POST", "/auth/register", json={
+        "full_name": full_name, "email": email, "password": password})
+
+
+def logout():
+    return _request("POST", "/auth/logout")
+
+
+def me():
+    return _request("GET", "/auth/me")
+
+
+def evaluate(payload):
+    """Kaydetmeden değerlendirir. Giriş gerekmez."""
+    return _request("POST", "/predict", json=payload)
+
+
+def simulate(payload):
+    return _request("POST", "/simulate", json=payload)
+
+
+def save_application(payload):
+    return _request("POST", "/applications", json=payload)
+
+
+def my_applications():
+    return _request("GET", "/applications")

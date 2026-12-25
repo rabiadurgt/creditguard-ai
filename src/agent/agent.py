@@ -25,7 +25,7 @@ class CreditAgent:
         context = self._build_context(request, risk_score)
 
         # 2. RAG RETRIEVAL
-        policies = self.rag.explain(context["query"], k=3)
+        policies = self.rag.explain(context["query"], k=5)  # beş politikanın hepsi değerlendirilir
 
         # 3. MODEL EXPLANATION (SHAP)
         explanations = self.explainer.explain(X)
@@ -65,9 +65,9 @@ class CreditAgent:
 
         return {
             "query":(
-                f"credit={request.get('AMT_CREDIT', 0)}, "
-                f"income={request.get('AMT_INCOME_TOTAL', 0)}, "
-                f"employment={request.get('DAYS_EMPLOYED', 0)}, "
+                f"credit={request['credit_amount']}, "
+                f"income={request['monthly_income'] * 12}, "
+                f"employment={request['employment_years']}, "
                 f"risk={risk_score}"
             )
         }
