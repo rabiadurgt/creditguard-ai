@@ -1,8 +1,8 @@
 import importlib.util
 from pathlib import Path
 
-from src.agent.business_rules import RULES
-from src.agent.policy_engine import PolicyEngine
+from src.decision.business_rules import RULES
+from src.decision.policy_engine import PolicyEngine
 from src.customer.features import FEATURES
 
 # "streamlit" klasörü kütüphaneyle aynı adı taşıdığı için dosya yoluyla yüklenir

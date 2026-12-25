@@ -1,7 +1,8 @@
+from src.decision.engine import DecisionEngine
 
-from src.agent.decision import DecisionEngine
 
-class CreditAgent:
+class CreditDecisionPipeline:
+    """Politikaları, model açıklamasını ve karar motorunu sabit bir sırayla çalıştırır."""
 
     def __init__(self, rag_service, explainer, model):
 
@@ -11,10 +12,6 @@ class CreditAgent:
 
         # decision engine isolated
         self.decision_engine = DecisionEngine()
-
-        # lightweight memory 
-        self.memory = []
-
 
     # -------------------------
     # MAIN ORCHESTRATION
@@ -38,10 +35,7 @@ class CreditAgent:
             policies=policies
         )
 
-        # 5. MEMORY UPDATE 
-        self._update_memory(request, decision, risk_score)
-
-        # 6. FINAL OUTPUT
+        # 5. FINAL OUTPUT
         return {
             "decision": {
                 "status": decision["decision"],
@@ -71,24 +65,3 @@ class CreditAgent:
                 f"risk={risk_score}"
             )
         }
-
-
-    # -------------------------
-    # MEMORY SYSTEM 
-    # -------------------------
-    def _update_memory(self, request, decision, risk_score):
-
-        self.memory.append({
-            "request": request,
-            "decision": decision["decision"],
-            "risk_level": decision["risk_level"],
-            "risk_score": risk_score
-        })
-
-        # keep memory bounded
-        if len(self.memory) > 100:
-            self.memory.pop(0)
-
-    
-
-  

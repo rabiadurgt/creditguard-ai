@@ -1,6 +1,6 @@
 ﻿import pytest
 
-from src.agent.decision import DecisionEngine
+from src.decision.engine import DecisionEngine
 
 
 @pytest.fixture

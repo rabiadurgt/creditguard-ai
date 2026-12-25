@@ -58,7 +58,7 @@ stricter; they never lower the risk the model sees.
 
 ### Rules
 
-Each rule that applies adds points; 100 points equal a risk of 1.0 (`src/agent/business_rules.py`).
+Each rule that applies adds points; 100 points equal a risk of 1.0 (`src/decision/business_rules.py`).
 
 | Rule | Points |
 | --- | ---: |
@@ -147,10 +147,10 @@ creditguard-ai/
 ├── data/policies/    policy documents
 ├── notebooks/        exploration and earlier models
 ├── src/
-│   ├── agent/        rules, policies, decision
 │   ├── api/          FastAPI application and accounts
 │   ├── config/       limits, database, tables
 │   ├── customer/     form schema, features, training, suggestions, simulator
+│   ├── decision/     rules, policies, decision engine
 │   ├── explainability/
 │   └── rag/          policy retrieval
 ├── streamlit/

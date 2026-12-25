@@ -3,8 +3,8 @@ import math
 import pytest
 from pydantic import ValidationError
 
-from src.agent.business_rules import BusinessRuleEngine
-from src.agent.decision import DecisionEngine
+from src.decision.business_rules import BusinessRuleEngine
+from src.decision.engine import DecisionEngine
 from src.customer.features import FEATURES, from_application
 from src.customer.schema import CustomerApplication
 

@@ -16,7 +16,7 @@ from src.customer.suggestions import suggest
 from src.customer.term import term
 from src.explainability.shap_explainer import SHAPExplainer
 from src.rag.rag_service import RAGService
-from src.agent.agent import CreditAgent
+from src.decision.pipeline import CreditDecisionPipeline
 from src.utils.database_service import (
     list_user_applications,
     save_application_and_assessment,
@@ -28,7 +28,7 @@ from src.utils.database_service import (
 rag = None
 explainer = None
 model = None
-agent = None
+pipeline = None
 
 
 # -------------------------
@@ -37,7 +37,7 @@ agent = None
 @asynccontextmanager
 async def lifespan(app: FastAPI):
 
-    global rag, explainer, model, agent
+    global rag, explainer, model, pipeline
 
     # Eksik tabloları oluşturur, kayıtlara dokunmaz
     create_tables(engine)
@@ -63,9 +63,9 @@ async def lifespan(app: FastAPI):
     explainer = SHAPExplainer(model)
 
     # -------------------------
-    # AGENT
+    # DECISION PIPELINE
     # -------------------------
-    agent = CreditAgent(
+    pipeline = CreditDecisionPipeline(
         rag_service=rag,
         explainer=explainer,
         model=model
@@ -107,7 +107,7 @@ def health():
 def score(application: dict, policies: list[dict]) -> dict:
     """Modeli, kuralları ve politikaları nedenler olmadan yeniden çalıştırır."""
     risk = float(model.predict(from_application(application))[0])
-    return agent.decision_engine.decide(application, risk, [], policies)
+    return pipeline.decision_engine.decide(application, risk, [], policies)
 
 
 def evaluate(request: CustomerApplication) -> dict:
@@ -122,7 +122,7 @@ def evaluate(request: CustomerApplication) -> dict:
     probability = float(model.predict(X)[0])
 
     # 3. Kurallar, politikalar ve karar
-    agent_result = agent.run(
+    outcome = pipeline.run(
         raw_request,
         X,
         probability
@@ -134,7 +134,7 @@ def evaluate(request: CustomerApplication) -> dict:
 
     # 4. Neyin sonucu iyileştireceğini yeniden hesaplayarak bul
     def rescore(changed: dict) -> tuple[str, float]:
-        result = score(changed, agent_result["policies"])
+        result = score(changed, outcome["policies"])
         return result["decision"], result["decision_score"]
 
     suggestions = suggest(raw_request, rescore)
@@ -144,32 +144,32 @@ def evaluate(request: CustomerApplication) -> dict:
     # ===============================
     print("\n========== DECISION DEBUG ==========")
     print(f"Model Score     : {probability:.4f}")
-    print(f"Business Score  : {agent_result['audit']['business_score']:.4f}")
-    print(f"Policy Score    : {agent_result['audit']['policy_score']:.4f}")
-    print(f"Final Score     : {agent_result['audit']['final_score']:.4f}")
-    print(f"Decision        : {agent_result['decision']['status']}")
+    print(f"Business Score  : {outcome['audit']['business_score']:.4f}")
+    print(f"Policy Score    : {outcome['audit']['policy_score']:.4f}")
+    print(f"Final Score     : {outcome['audit']['final_score']:.4f}")
+    print(f"Decision        : {outcome['decision']['status']}")
     print("====================================\n")
 
     response = {
         "risk_score": probability,
-        "risk_level": agent_result["risk_level"],
-        "decision": agent_result["decision"],
-        "confidence": agent_result["confidence"],
+        "risk_level": outcome["risk_level"],
+        "decision": outcome["decision"],
+        "confidence": outcome["confidence"],
         "response_time_ms": round(response_time_ms, 2),
 
-        "triggered_rules": agent_result["triggered_rules"],
-        "matched_policies": agent_result["matched_policies"],
-        "audit": agent_result["audit"],
+        "triggered_rules": outcome["triggered_rules"],
+        "matched_policies": outcome["matched_policies"],
+        "audit": outcome["audit"],
 
-        "explanations": agent_result["explanations"],
-        "policies": agent_result["policies"],
+        "explanations": outcome["explanations"],
+        "policies": outcome["policies"],
         "suggestions": suggestions,
         "term": term(request.credit_amount, request.monthly_payment),
 
         "meta": {
             "model": "LightGBM (customer model)",
             "rag": "FAISS + MiniLM",
-            "agent": "Hybrid Credit Decision Agent",
+            "decision": "Hybrid decision engine",
             "version": "3.0.0"
         }
     }
@@ -188,7 +188,7 @@ def simulate_credit(request: CustomerApplication):
     """Tutara göre risk eğrisi ve olumlu sonuç veren en yüksek tutar. Kaydetmez."""
     application = request.model_dump()
     probability = float(model.predict(from_application(application))[0])
-    policies = agent.run(
+    policies = pipeline.run(
         application, from_application(application), probability)["policies"]
 
     def rescore(changed: dict) -> tuple[str, float]:

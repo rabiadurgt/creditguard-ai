@@ -1,9 +1,9 @@
 from typing import Dict, List
 
-from src.agent.business_rules import BusinessRuleEngine
-from src.agent.policy_engine import PolicyEngine
-from src.agent.reason_generator import ReasonGenerator
-from src.agent.risk_fusion import RiskFusionEngine
+from src.decision.business_rules import BusinessRuleEngine
+from src.decision.policy_engine import PolicyEngine
+from src.decision.reason_generator import ReasonGenerator
+from src.decision.risk_fusion import RiskFusionEngine
 from src.config.limits import REJECT_FROM, REVIEW_FROM
 
 
@@ -15,8 +15,6 @@ class DecisionEngine:
         self.policy_engine = PolicyEngine()
         self.fusion_engine = RiskFusionEngine()
         self.reason_generator = ReasonGenerator()
-
-        self.audit_log = []
 
     # ==================================================
     # MAIN DECISION
@@ -99,7 +97,7 @@ class DecisionEngine:
         # 7. Audit Object
         # -----------------------------------------
 
-        audit = {
+        return {
 
             "model_score": risk_score,
             "business_score": business["risk_score"],
@@ -126,15 +124,6 @@ class DecisionEngine:
             "policy_result": policy_result,
             "matched_policies": policy_result["matches"]
         }
-
-        self.audit_log.append(audit)
-
-        if len(self.audit_log) > 500:
-            self.audit_log.pop(0)
-
-        return audit
-
-
 
     # ==================================================
     # DECISION MATRIX
