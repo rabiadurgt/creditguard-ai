@@ -164,6 +164,8 @@ creditguard-ai/
 
 ## 🚀 Installation
 
+Requires Python 3.10, 3.11 or 3.12. Some pinned packages have no version for 3.13. The first start downloads a small language model, so it needs an internet connection.
+
 ```bash
 git clone https://github.com/rabiadurgt/creditguard-ai.git
 cd creditguard-ai

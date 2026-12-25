@@ -30,6 +30,7 @@ pyarrow==17.0.0
 
 # Testing
 pytest==9.1.1
+httpx2==2.18.2
 
 
 # Database
