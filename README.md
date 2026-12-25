@@ -2,9 +2,9 @@
 
 ### Explainable credit pre-assessment: machine learning, rules and policy retrieval
 
-CreditGuard AI estimates the risk of payment difficulty for a loan application, explains the result, and recalculates what would improve it. Anyone can try it without an account.
+CreditGuard AI estimates the risk of payment difficulty for a loan application, explains the result, and recalculates what would improve it.
 
-It is a portfolio project. It is not connected to a bank and does not make real credit decisions. Amounts are in Turkish lira (TL).
+It is a portfolio project. It is not connected to a bank and does not make real credit decisions.
 
 ![Credit simulator](assets/screenshots/simulator.png)
 
@@ -118,7 +118,7 @@ python -m src.customer.train
 
 ## 📚 Policy Retrieval (RAG)
 
-Five short policy documents in `data/policies/` are embedded with `all-MiniLM-L6-v2`, searched with FAISS and ordered by a keyword score. Each retrieved policy is then applied with thresholds in code. With only five documents, all of them are retrieved every time; the structure is there so that more can be added. No large language model is used.
+Five short policy documents in `data/policies/` are embedded with `all-MiniLM-L6-v2`, searched with FAISS and ordered by a keyword score. Each retrieved policy is then applied with thresholds in code. With only five documents, all of them are retrieved every time; the structure is there so that more can be added.
 
 The minimum income is `MIN_MONTHLY_INCOME_TL` in `src/config/limits.py`. Keep it in sync with `data/policies/policy_income.md`.
 
