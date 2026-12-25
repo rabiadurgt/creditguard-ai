@@ -8,6 +8,7 @@ It is a portfolio project. It is not connected to a bank and does not make real 
 
 <!-- DEMO VIDEO: drag the mp4 onto the empty line below -->
 
+https://github.com/user-attachments/assets/cf5209a9-77a7-46b1-800d-17826ce82a6c
 
 
 ![Credit simulator](assets/screenshots/simulator.png)
