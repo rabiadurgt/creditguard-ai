@@ -27,20 +27,7 @@ Results are stored only when a signed-in user saves them.
 
 ## 🏗️ Architecture
 
-```mermaid
-flowchart LR
-    F[Application form<br/>Streamlit] --> API[FastAPI]
-    API --> M[LightGBM<br/>14 features]
-    API --> R[Rules]
-    API --> P[Policy retrieval<br/>MiniLM + FAISS]
-    M --> D[Decision score]
-    R --> D
-    P --> D
-    M --> S[TreeSHAP reasons]
-    D --> O[Result and suggestions]
-    S --> O
-    O -. on request .-> DB[(SQLite)]
-```
+![CreditGuard AI architecture](assets/architecture.png)
 
 ---
 
